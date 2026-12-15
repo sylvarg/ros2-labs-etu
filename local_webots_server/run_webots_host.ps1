@@ -10,9 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $ServerScript = Join-Path $PSScriptRoot "local_simulation_server.py"
-$PythonInstallManagerUrl = "https://www.python.org/downloads/latest/pymanager/"
-$PythonInstallManagerWingetId = "9NQ7512CXL7T"
-$PythonInstallManagerWingetSource = "msstore"
+$PythonWindowsDownloadsUrl = "https://www.python.org/downloads/windows/"
 
 function Show-Usage {
     Write-Host @"
@@ -139,7 +137,6 @@ function Get-PythonLauncherCandidate {
             Executable = $pyCommand.Source
             Arguments = @("-3")
             Label = "py -3"
-            RequiresVerification = $true
         })
     }
 
@@ -149,7 +146,6 @@ function Get-PythonLauncherCandidate {
             Executable = $pyAliasPath
             Arguments = @("-3")
             Label = "py -3"
-            RequiresVerification = $true
         })
     }
 
@@ -160,7 +156,6 @@ function Get-PythonLauncherCandidate {
                 Executable = $pyPath
                 Arguments = @("-3")
                 Label = "py -3"
-                RequiresVerification = $true
             })
         }
     }
@@ -171,13 +166,25 @@ function Get-PythonLauncherCandidate {
             Executable = $pythonCommand.Source
             Arguments = @()
             Label = "python"
-            RequiresVerification = $true
         })
+    }
+
+    # A classic per-user install may not be on this process's PATH yet.
+    $pythonInstallDir = Join-Path $env:LOCALAPPDATA "Programs\Python"
+    Get-ChildItem -LiteralPath $pythonInstallDir -Directory -Filter "Python3*" -ErrorAction SilentlyContinue | ForEach-Object {
+        $pythonPath = Join-Path $_.FullName "python.exe"
+        if (Test-Path -LiteralPath $pythonPath -PathType Leaf) {
+            $candidates.Add([pscustomobject]@{
+                Executable = $pythonPath
+                Arguments = @()
+                Label = $pythonPath
+            })
+        }
     }
 
     foreach ($candidate in $candidates) {
         try {
-            $testArgs = @($candidate.Arguments + @("-c", "import sys"))
+            $testArgs = @($candidate.Arguments + @("-c", "import sys; sys.exit(sys.version_info[0] != 3)"))
             & $candidate.Executable @testArgs *> $null
             if ($LASTEXITCODE -eq 0) {
                 return $candidate
@@ -190,36 +197,36 @@ function Get-PythonLauncherCandidate {
     return $null
 }
 
-function Install-PythonInstallManager {
-    if (-not (Confirm-YesNo -Prompt "Python 3 was not detected. Install the official Python Install Manager now?")) {
+function Install-Python {
+    if (-not (Confirm-YesNo -Prompt "Python 3 was not detected. Install Python now?")) {
         return $false
     }
 
     $wingetCommand = Get-Command winget -ErrorAction SilentlyContinue
     if ($wingetCommand) {
-        Write-Host "Installing the official Python Install Manager with winget..."
-        & $wingetCommand.Source install `
-            $PythonInstallManagerWingetId `
-            -e `
-            --source $PythonInstallManagerWingetSource `
-            --accept-source-agreements `
-            --accept-package-agreements `
-            --disable-interactivity
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "The Python Install Manager installation did not complete successfully (winget exit code: $LASTEXITCODE)."
-            Write-Host "You can inspect winget logs under:"
-            Write-Host "  $env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir"
-            return $false
+        $installers = @(
+            @{ Label = "Python Install Manager"; Arguments = @("--id", "9NQ7512CXL7T", "--source", "msstore") }
+            @{ Label = "Python 3.14"; Arguments = @("--id", "Python.Python.3.14", "--source", "winget", "--scope", "user") }
+        )
+        foreach ($installer in $installers) {
+            Write-Host "Installing $($installer.Label) with winget..."
+            $installArguments = $installer.Arguments + @(
+                "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"
+            )
+            # Display native stdout without mixing it with the function's boolean return value.
+            & $wingetCommand.Source install @installArguments | Out-Host
+            if ($LASTEXITCODE -eq 0) {
+                return $true
+            }
+            Write-Warning "Could not install $($installer.Label) (winget exit code: $LASTEXITCODE)."
         }
-        return $true
+        Write-Host "WinGet logs are under $env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir"
     }
 
-    Write-Warning "winget was not found on this system."
-    Write-Host "Opening the official Python Install Manager download page:"
-    Write-Host "  $PythonInstallManagerUrl"
-    Start-Process $PythonInstallManagerUrl
-    Read-Host "Install the Python Install Manager, then press Enter here to continue"
-    return $true
+    Write-Host "Download a Windows installer (.exe) from $PythonWindowsDownloadsUrl"
+    Write-Host "Select 'Add python.exe to PATH' in the installer. Then open a new terminal and run this launcher again."
+    Start-Process $PythonWindowsDownloadsUrl
+    return $false
 }
 
 function Resolve-LauncherArguments {
@@ -370,15 +377,15 @@ if ($EnvFile) {
 
 $pythonCandidate = Get-PythonLauncherCandidate
 if (-not $pythonCandidate) {
-    if (-not (Install-PythonInstallManager)) {
-        Write-Error "Python installation was declined or did not complete. Aborting."
+    if (-not (Install-Python)) {
+        Write-Error "Python 3 is required to start the Webots host server."
         exit 1
     }
 
-    Write-Host "Waiting for the Python Install Manager to become available..."
+    Write-Host "Looking for the installed Python interpreter..."
     $pythonCandidate = Wait-ForPythonLauncherCandidate
     if (-not $pythonCandidate) {
-        Write-Error "Python is still not available after the installation step. Re-run this script after the official Python Install Manager has finished installing."
+        Write-Error "Python 3 is still unavailable. Open a new terminal and try again. A standalone Windows installer is available at $PythonWindowsDownloadsUrl."
         exit 1
     }
 }
