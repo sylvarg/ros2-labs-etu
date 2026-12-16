@@ -199,7 +199,7 @@ function Get-PythonLauncherCandidate {
 
 function Install-Python {
     if (-not (Confirm-YesNo -Prompt "Python 3 was not detected. Install Python now?")) {
-        return $false
+        throw "Python 3 is required to start the Webots host server."
     }
 
     $wingetCommand = Get-Command winget -ErrorAction SilentlyContinue
@@ -213,10 +213,10 @@ function Install-Python {
             $installArguments = $installer.Arguments + @(
                 "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"
             )
-            # Display native stdout without mixing it with the function's boolean return value.
-            & $wingetCommand.Source install @installArguments | Out-Host
+            # Keep WinGet attached to the console so it can redraw its progress.
+            & $wingetCommand.Source install @installArguments
             if ($LASTEXITCODE -eq 0) {
-                return $true
+                return
             }
             Write-Warning "Could not install $($installer.Label) (winget exit code: $LASTEXITCODE)."
         }
@@ -226,7 +226,7 @@ function Install-Python {
     Write-Host "Download a Windows installer (.exe) from $PythonWindowsDownloadsUrl"
     Write-Host "Select 'Add python.exe to PATH' in the installer. Then open a new terminal and run this launcher again."
     Start-Process $PythonWindowsDownloadsUrl
-    return $false
+    throw "Python 3 is required to start the Webots host server."
 }
 
 function Resolve-LauncherArguments {
@@ -377,10 +377,7 @@ if ($EnvFile) {
 
 $pythonCandidate = Get-PythonLauncherCandidate
 if (-not $pythonCandidate) {
-    if (-not (Install-Python)) {
-        Write-Error "Python 3 is required to start the Webots host server."
-        exit 1
-    }
+    Install-Python
 
     Write-Host "Looking for the installed Python interpreter..."
     $pythonCandidate = Wait-ForPythonLauncherCandidate
