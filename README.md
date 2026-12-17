@@ -50,7 +50,7 @@ the profile for your host system in a text editor.
 | `TZ` | Time zone inside the container. Keep `Europe/Paris` unless you need a different time zone. |
 | `NTP_SERVERS` | On the lab Wi-Fi, enter the address provided by the instructor. Leave it empty to use Cloudflare and Ubuntu. Separate multiple servers with spaces in priority order. |
 | `ROS2_WS_SRC_HOST_DIR` | Set this to `../src` for the layout above. You can also use an absolute path, such as `C:/Users/your-user/Desktop/ROS2/src` on Windows. The folder must already exist. |
-| `WEBOTS_SHARED_HOST_DIR` | Absolute path to a directory where ROS 2 and Webots exchange simulation files. On Windows, replace `your-user` with the name of your user folder and keep the forward slashes. The Webots launcher creates this directory. |
+| `WEBOTS_SHARED_HOST_DIR` | Absolute path to a directory where ROS 2 and Webots exchange simulation files. On Windows, replace `your-user` with the name of your user folder and keep the forward slashes. Docker Compose or the Webots launcher creates this directory if it is missing. |
 | `WEBOTS_HOME` | Leave this empty to use the launcher's default installation path. Set it to the full installation path if Webots is installed elsewhere. |
 | `SSH_KEY_PATH` | For a real TurtleBot3, set this to the absolute path of the private key supplied for the lab. Leave it empty for simulation. |
 
@@ -93,8 +93,9 @@ terminal open. The container reaches the server through
 opens Webots on your host and loads the world from the shared directory.
 [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/networking-how-tos/#connect-a-container-to-a-service-on-the-host)
 
-To try Turtlesim before installing Webots, create the directory specified
-by `WEBOTS_SHARED_HOST_DIR` yourself and continue to the next step.
+You can start the ROS 2 desktop and try Turtlesim before starting the Webots
+server. Docker Compose creates the directory specified by `WEBOTS_SHARED_HOST_DIR`
+if it is missing.
 
 ## 4. Start the ROS 2 desktop
 

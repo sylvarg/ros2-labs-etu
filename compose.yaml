@@ -28,7 +28,7 @@ services:
         source: "${WEBOTS_SHARED_HOST_DIR}"
         target: /home/turtle/.webots_shared
         bind:
-          create_host_path: false
+          create_host_path: true
       - type: bind
         source: "${SSH_KEY_PATH:-./ssh-key.empty}"
         target: /run/secrets/robot_ssh_key
